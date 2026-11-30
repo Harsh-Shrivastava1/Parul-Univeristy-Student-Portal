@@ -56,9 +56,8 @@ async function connectDB() {
           throw err;
         }
         const delay = Math.min(1000 * 2 ** (attempt - 1), 15000) + Math.floor(Math.random() * 500);
-        console.warn(
-          `⚠️  MongoDB connect attempt ${attempt}/${MAX_CONNECT_ATTEMPTS} failed (${err.message?.slice(0, 60)}); retrying in ${delay}ms`,
-        );
+        require('./logger').warn('MongoDB connect attempt failed; retrying', { attempt, error: err.message, retryInMs: delay });
+
         await sleep(delay);
       }
     }
