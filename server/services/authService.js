@@ -29,6 +29,12 @@ function escapeRegex(s) {
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 /** Verification links last a day: people check college mail on their own schedule. */
 const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+/**
+ * At most one activation mail per account in this window. Every resend is a
+ * real mail, and Gmail stops ALL sending for the day at its quota (about 500),
+ * so a student hammering the button, or a bot, could cut mail for everyone.
+ */
+const RESEND_COOLDOWN_MS = 2 * 60 * 1000;
 
 /** Mint a link token: the raw value is emailed, only its hash is stored. */
 function mintToken(ttlMs) {
@@ -562,14 +568,33 @@ async function resendVerification(email) {
   const normalized = String(email || '').trim().toLowerCase();
   if (!isEmail(normalized)) throw new ApiError(400, 'Enter a valid email address.');
 
-  const user = await User.findOne({ email: normalized, role: 'student' }).lean();
-  if (!user || user.isDeleted || user.emailVerified !== false) return;
+  // Live rows only: a student deleted by Admin keeps their row, and the same
+  // address can sign up again, so one email can match two rows. Picking the
+  // deleted one silently sent no link to the new account.
+  const user = await User.findOne({ email: normalized, role: 'student', isDeleted: { $ne: true } }).lean();
+  if (!user || user.emailVerified !== false) return;
 
+  // Cooldown, checked and claimed in one atomic update so two requests at the
+  // same moment cannot both send. Every link is issued with a 24 h expiry, so
+  // "issued more than 2 minutes ago" is "expires before now + 24 h - 2 min".
+  // Inside the window nothing is sent, and the caller still gets the same
+  // reply as always (it must not reveal whether the address is registered).
   const t = mintToken(VERIFY_TOKEN_TTL_MS);
-  await User.updateOne(
-    { id: user.id },
+  const latestAllowedExpiry = new Date(Date.now() + VERIFY_TOKEN_TTL_MS - RESEND_COOLDOWN_MS).toISOString();
+  const claimed = await User.updateOne(
+    {
+      id: user.id,
+      emailVerified: false,
+      $or: [
+        { verifyTokenExpiresAt: { $exists: false } },
+        { verifyTokenExpiresAt: null },
+        { verifyTokenExpiresAt: '' },
+        { verifyTokenExpiresAt: { $lte: latestAllowedExpiry } },
+      ],
+    },
     { $set: { verifyTokenHash: t.hash, verifyTokenExpiresAt: t.expiresAt, updatedAt: new Date().toISOString() } }
   );
+  if (!claimed.modifiedCount) return;
 
   const student = await Student.findOne({ $or: [{ id: user.studentId }, { userId: user.id }] }).lean();
   void sendTemplateEmail({

@@ -25,6 +25,9 @@ const VerifyEmail: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [resendTo, setResendTo] = useState('');
   const [resent, setResent] = useState(false);
+  // One request per click: a double click mailed two links, and only the
+  // newer one works, so students opened the first and got "invalid".
+  const [sending, setSending] = useState(false);
   const ran = useRef(false);
 
   useEffect(() => {
@@ -40,11 +43,15 @@ const VerifyEmail: React.FC = () => {
   }, [token]);
 
   const resend = async () => {
+    if (sending) return;
+    setSending(true);
     try {
       await authService.resendVerification(resendTo.trim());
-      setResent(true);
     } catch {
-      setResent(true); // deliberately indistinguishable
+      // deliberately indistinguishable from success
+    } finally {
+      setResent(true);
+      setSending(false);
     }
   };
 
@@ -96,7 +103,7 @@ const VerifyEmail: React.FC = () => {
 
           {resent ? (
             <p className="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-              <MailCheck className="h-4 w-4" /> If that account needs verification, a new link is on its way.
+              <MailCheck className="h-4 w-4 shrink-0" /> If that account needs verification, a new link is on its way. Use the newest email: older links stop working. Didn't get it? You can ask again after 2 minutes.
             </p>
           ) : (
             <div className="space-y-2 text-left">
@@ -113,10 +120,10 @@ const VerifyEmail: React.FC = () => {
               />
               <Button
                 onClick={resend}
-                disabled={!resendTo.includes('@')}
+                disabled={!resendTo.includes('@') || sending}
                 className="h-11 w-full rounded-xl bg-[#1e5bce] text-sm font-semibold hover:bg-blue-700"
               >
-                Resend verification link
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Resend verification link'}
               </Button>
             </div>
           )}
