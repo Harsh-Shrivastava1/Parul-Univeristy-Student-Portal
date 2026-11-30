@@ -71,6 +71,11 @@ const STATUS_MAP = {
   'Internship Completed': 'Internship Completed',
   'Final Completion': 'Final Completion',
   Rejected: 'Rejected',
+  // Closed by the department (before joining) or ended after joining. These
+  // were missing, so mapStatus fell back to 'Applied': the student saw their
+  // application as Applied and was even offered "Withdraw".
+  'Rejected by Department': 'Rejected by Department',
+  Terminated: 'Terminated',
 };
 
 function mapStatus(s) {
@@ -116,6 +121,18 @@ function withoutUndoneRejections(timeline) {
   return out;
 }
 
+/**
+ * The department and the Internship Cell write these timeline entries for
+ * staff ("Reason: …", "HR rejected the student. Reason: …", "terminated by
+ * <officer>"). Decision (Nov 2026): students are never shown a rejection
+ * reason, so they see a fixed message instead.
+ */
+const STUDENT_NOTES = {
+  Rejected: 'Your application was not selected this time.',
+  'Rejected by Department': 'The department did not select you for this internship.',
+  Terminated: 'Your internship has been terminated. Please contact the Internship Cell for more details.',
+};
+
 // applications (TEC) → frontend Application (with embedded Internship + timeline)
 function toApplication(app, ad) {
   const internship = toInternship(ad) || minimalInternship(app);
@@ -135,7 +152,7 @@ function toApplication(app, ad) {
       ? withoutUndoneRejections(app.timeline)
         .map((t) => {
           const stepStatus = mapStatus(t.currentStatus || t.status || t.title);
-          let notes = t.description || t.remarks || t.title || undefined;
+          let notes = STUDENT_NOTES[stepStatus] || t.description || t.remarks || t.title || undefined;
           if (stepStatus === 'Assigned to Respective Cell' && assignedCell) {
             if (!notes || notes === 'You have been assigned to your respective cell.' || notes.toLowerCase().includes('respective cell')) {
               notes = `You have been assigned to ${assignedCell}.`;

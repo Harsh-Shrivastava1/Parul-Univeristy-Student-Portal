@@ -87,7 +87,9 @@ export type ApplicationStatus =
   | 'Internship Starts'
   | 'Internship Completed'
   | 'Final Completion'
-  | 'Rejected';
+  | 'Rejected'
+  | 'Rejected by Department'
+  | 'Terminated';
 
 export interface ApplicationFormData {
   fullName: string;

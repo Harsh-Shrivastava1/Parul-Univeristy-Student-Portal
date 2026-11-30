@@ -60,6 +60,14 @@ const config: Record<ApplicationStatus, { label: string; className: string }> = 
     label: 'Rejected',
     className: 'bg-red-50 text-red-700 border border-red-200',
   },
+  'Rejected by Department': {
+    label: 'Rejected by Department',
+    className: 'bg-red-50 text-red-700 border border-red-200',
+  },
+  Terminated: {
+    label: 'Terminated',
+    className: 'bg-red-50 text-red-700 border border-red-200',
+  },
 };
 
 interface StatusBadgeProps {

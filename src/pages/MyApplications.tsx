@@ -302,7 +302,11 @@ const MyApplications: React.FC = () => {
                         <p className="font-medium text-sm text-zinc-900">
                           {entry.status === 'Assigned to Respective Cell' && (selectedApp.assignedDepartment || selectedApp.assignedCell)
                             ? `Assigned to ${selectedApp.assignedDepartment || selectedApp.assignedCell}`
-                            : entry.status}
+                            : entry.status === 'Selected'
+                              ? 'Selected for Round 2'
+                              : entry.status === 'Returned to TEC Cell'
+                                ? 'Returned to Internship Cell'
+                                : entry.status}
                         </p>
                         <p className="text-xs text-zinc-500">{formatDateTime(entry.timestamp)}</p>
                         {entry.notes && (

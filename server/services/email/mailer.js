@@ -89,6 +89,9 @@ async function sendTemplateEmail(opts) {
     provider: env.email.provider,
     messageId: outcome.messageId,
     retryCount: outcome.retryCount,
+    // Expires after EMAIL_LOG_RETENTION_DAYS (default 730), via the TTL index
+    // the Internship Cell and Admin backends create on emailLogs.expireAt.
+    expireAt: new Date(Date.now() + (parseInt(process.env.EMAIL_LOG_RETENTION_DAYS || '730', 10) || 730) * 24 * 60 * 60 * 1000),
   };
 
   try {

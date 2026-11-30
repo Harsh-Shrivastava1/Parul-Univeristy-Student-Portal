@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Circle, Clock, FileText } from 'lucide-react';
 import { applicationService } from '../services/applicationService';
@@ -48,10 +48,35 @@ const STATUS_DESCRIPTIONS: Record<ApplicationStatus, string> = {
   'Internship Completed': 'Internship completed successfully. Collect your certificate from the Internship Cell office.',
   'Final Completion': 'Internship journey completed. Collect your certificate from the Internship Cell office.',
   Rejected: 'Your application was not selected. Do not be discouraged — apply for other opportunities.',
+  'Rejected by Department': 'The department did not select you for this internship. Do not be discouraged — apply for other opportunities.',
+  Terminated: 'Your internship has been terminated. Please contact the Internship Cell for more details.',
 };
 
-function getProgressPercent(status: ApplicationStatus): number {
+/**
+ * Closed by the department or terminated after joining: the student had got
+ * further than "Applied", so the timeline shows the steps they actually
+ * reached (read from their history), then the closing step in red.
+ */
+const LATE_CLOSES: ApplicationStatus[] = ['Rejected by Department', 'Terminated'];
+const LATE_CLOSE_FALLBACK: Record<string, ApplicationStatus> = {
+  'Rejected by Department': 'Selected',
+  Terminated: 'Internship Starts',
+};
+function stepsBeforeClose(app: Application): ApplicationStatus[] {
+  const reached = app.timeline
+    .map((t) => TIMELINE_STEPS.indexOf(t.status))
+    .filter((i) => i >= 0);
+  const fallback = TIMELINE_STEPS.indexOf(LATE_CLOSE_FALLBACK[app.status] ?? 'Applied');
+  const last = Math.max(fallback, ...reached);
+  return TIMELINE_STEPS.slice(0, last + 1).filter((s) => s === 'Applied' || app.timeline.some((t) => t.status === s) || TIMELINE_STEPS.indexOf(s) <= fallback);
+}
+
+function getProgressPercent(status: ApplicationStatus, app?: Application | null): number {
   if (status === 'Rejected') return 33;
+  if (LATE_CLOSES.includes(status) && app) {
+    const steps = stepsBeforeClose(app);
+    return Math.round((TIMELINE_STEPS.indexOf(steps[steps.length - 1]) / (TIMELINE_STEPS.length - 1)) * 100);
+  }
   const idx = TIMELINE_STEPS.indexOf(status);
   if (idx < 0) return 0;
   return Math.round(((idx) / (TIMELINE_STEPS.length - 1)) * 100);
@@ -74,6 +99,10 @@ function getStepTitle(step: ApplicationStatus, app?: Application | null): string
 }
 
 function getStepDescription(step: ApplicationStatus, app?: Application | null, notes?: string): string {
+  // The department / Internship Cell write these entries for staff ("HR
+  // rejected the student. Reason: …", "terminated by <officer>"). The student
+  // gets the fixed message instead.
+  if (LATE_CLOSES.includes(step)) return STATUS_DESCRIPTIONS[step];
   const cell = getAssignedCell(app);
   if (step === 'Assigned to Respective Cell' && cell) {
     if (!notes || notes.toLowerCase().includes('respective cell') || notes.trim() === 'Assigned to Respective Cell') {
@@ -92,9 +121,12 @@ function getStepDescription(step: ApplicationStatus, app?: Application | null, n
 const ApplicationStatus: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  // /applications/:id/status opens that application. The id used to be
+  // ignored, so "View status" always showed the student's first application.
+  const { id: routeId } = useParams<{ id: string }>();
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState<string>('');
+  const [selectedId, setSelectedId] = useState<string>(routeId ?? '');
   const [downloadingAttendance, setDownloadingAttendance] = useState(false);
   const [downloadingApp, setDownloadingApp] = useState(false);
 
@@ -110,12 +142,22 @@ const ApplicationStatus: React.FC = () => {
     }
   }, [user?.id]);
 
+  // Another "View status" while this page is open: follow the new URL.
+  const [lastRouteId, setLastRouteId] = useState(routeId);
+  if (routeId !== lastRouteId) {
+    setLastRouteId(routeId);
+    if (routeId) setSelectedId(routeId);
+  }
+
   const currentApp = applications.find((a) => a.id === selectedId);
-  const progress = currentApp ? getProgressPercent(currentApp.status) : 0;
+  const progress = currentApp ? getProgressPercent(currentApp.status, currentApp) : 0;
   const isRejected = currentApp?.status === 'Rejected';
+  const isLateClose = !!currentApp && LATE_CLOSES.includes(currentApp.status);
   const effectiveSteps = isRejected
     ? ['Applied', 'Under Review', 'Rejected'] as ApplicationStatus[]
-    : TIMELINE_STEPS;
+    : isLateClose
+      ? [...stepsBeforeClose(currentApp), currentApp.status]
+      : TIMELINE_STEPS;
   const showAttendanceDownload = currentApp ? isAttendanceFormAvailable(currentApp.status) : false;
 
   // The filled candidate application form is regenerated client-side from the
@@ -261,7 +303,7 @@ const ApplicationStatus: React.FC = () => {
                       const isDone = idx < currentStepIndex || (idx === currentStepIndex && step !== 'Applied');
                       const isCurrent = idx === currentStepIndex;
                       const isFuture = idx > currentStepIndex;
-                      const isReject = step === 'Rejected';
+                      const isReject = step === 'Rejected' || LATE_CLOSES.includes(step);
 
                       return (
                         <motion.div
