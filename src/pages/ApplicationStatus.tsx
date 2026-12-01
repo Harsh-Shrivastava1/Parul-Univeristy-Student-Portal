@@ -18,17 +18,18 @@ import { isAttendanceFormAvailable } from '../lib/statusUtils';
 import { toast } from 'sonner';
 import { useLiveLoad } from '../hooks/useLiveLoad';
 
+// The steps that actually happen (Dec 2026): Application Submitted →
+// Interview Scheduled → Round 1 Complete → Round 2 training started →
+// Round 2 training completed → Joining → Internship Completed. The older
+// list also had Under Review, Interview Completed, Assigned to Respective Cell,
+// Training Assigned and Returned to Internship Cell, which nothing ever
+// records, so they showed as ticked steps with no date.
 const TIMELINE_STEPS: ApplicationStatus[] = [
   'Applied',
-  'Under Review',
   'Interview Scheduled',
-  'Interview Completed',
   'Selected',
-  'Assigned to Respective Cell',
-  'Training Assigned',
   'Training Starts',
   'Training Completed',
-  'Returned to TEC Cell',
   'Internship Starts',
   'Internship Completed',
 ];
@@ -93,9 +94,16 @@ function getStepTitle(step: ApplicationStatus, app?: Application | null): string
   }
   // The status key predates the rename; only the title shown here changes.
   if (step === 'Returned to TEC Cell') return 'Returned to Internship Cell';
-  // The interview is Round 1; department training is Round 2.
-  if (step === 'Selected') return 'Selected for Round 2';
-  return step;
+  // Same step names as the Internship Cell's timeline. The interview is
+  // Round 1; department training is Round 2.
+  const TITLES: Partial<Record<ApplicationStatus, string>> = {
+    Applied: 'Application Submitted',
+    Selected: 'Round 1 Complete',
+    'Training Starts': 'Round 2 — Training Started',
+    'Training Completed': 'Round 2 — Training Completed',
+    'Internship Starts': 'Joining',
+  };
+  return TITLES[step] ?? step;
 }
 
 function getStepDescription(step: ApplicationStatus, app?: Application | null, notes?: string): string {
@@ -104,6 +112,7 @@ function getStepDescription(step: ApplicationStatus, app?: Application | null, n
   // gets the fixed message instead.
   if (LATE_CLOSES.includes(step)) return STATUS_DESCRIPTIONS[step];
   const cell = getAssignedCell(app);
+  if (step === 'Selected') return `You cleared Round 1 and were selected for Round 2${cell ? `: training in ${cell}` : ''}.`;
   if (step === 'Assigned to Respective Cell' && cell) {
     if (!notes || notes.toLowerCase().includes('respective cell') || notes.trim() === 'Assigned to Respective Cell') {
       return `You have been assigned to ${cell}.`;
@@ -154,7 +163,7 @@ const ApplicationStatus: React.FC = () => {
   const isRejected = currentApp?.status === 'Rejected';
   const isLateClose = !!currentApp && LATE_CLOSES.includes(currentApp.status);
   const effectiveSteps = isRejected
-    ? ['Applied', 'Under Review', 'Rejected'] as ApplicationStatus[]
+    ? (['Applied', ...(currentApp.timeline.some((t) => t.status === 'Interview Scheduled') ? ['Interview Scheduled'] : []), 'Rejected'] as ApplicationStatus[])
     : isLateClose
       ? [...stepsBeforeClose(currentApp), currentApp.status]
       : TIMELINE_STEPS;
@@ -298,7 +307,9 @@ const ApplicationStatus: React.FC = () => {
 
                   <div className="space-y-0">
                     {effectiveSteps.map((step, idx) => {
-                      const timelineEntry = currentApp.timeline.find((t) => t.status === step);
+                      // The latest entry for the step: Ready To Join and Joined both map to
+                      // "Joining", and once joined that is what the step should say.
+                      const timelineEntry = [...currentApp.timeline].reverse().find((t) => t.status === step);
                       const currentStepIndex = effectiveSteps.indexOf(currentApp.status);
                       const isDone = idx < currentStepIndex || (idx === currentStepIndex && step !== 'Applied');
                       const isCurrent = idx === currentStepIndex;

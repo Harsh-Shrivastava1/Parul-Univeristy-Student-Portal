@@ -131,6 +131,8 @@ const STUDENT_NOTES = {
   Rejected: 'Your application was not selected this time.',
   'Rejected by Department': 'The department did not select you for this internship.',
   Terminated: 'Your internship has been terminated. Please contact the Internship Cell for more details.',
+  // Staff text here names the officer and their remarks.
+  'Internship Completed': 'Internship completed successfully. Collect your certificate from the Internship Cell office.',
 };
 
 // applications (TEC) → frontend Application (with embedded Internship + timeline)
