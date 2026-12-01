@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Briefcase,
@@ -26,6 +26,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { toast } from 'sonner';
 import { formatDate } from '../lib/dateUtils';
 import { useLiveLoad } from '../hooks/useLiveLoad';
+import { rememberNext, withNext } from '../lib/returnTo';
 
 const InternshipDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -45,7 +46,9 @@ const InternshipDetails: React.FC = () => {
   }, [id]);
 
   useLiveLoad(async () => {
-    if (!user || !id) return;
+    // Visitors (public page) have no applications to check.
+    if (!user) { setCheckingApp(false); return; }
+    if (!id) return;
     try {
       const apps = await applicationService.getApplications(user.id);
       setAlreadyApplied(apps.some((a) => a.internshipId === id));
@@ -84,7 +87,14 @@ const InternshipDetails: React.FC = () => {
       toast.error('This internship is no longer accepting applications.');
       return;
     }
-    navigate(`/internships/${internship.id}/apply`);
+    const applyPath = `/internships/${internship.id}/apply`;
+    if (!user) {
+      // Not signed in: sign in (or sign up) first, then straight to this form.
+      rememberNext(applyPath);
+      navigate(withNext('/login', applyPath));
+      return;
+    }
+    navigate(applyPath);
   };
 
   const ApplyCard = (
@@ -127,6 +137,18 @@ const InternshipDetails: React.FC = () => {
           {internship.status === 'Closed' ? 'Applications Closed' : 'Apply Now'}
         </Button>
       )}
+      {!user && internship.status !== 'Closed' && (
+        <p className="text-xs text-zinc-500 text-center -mt-1">
+          Sign in with your college account to apply.{' '}
+          <Link
+            to={withNext('/register', `/internships/${internship.id}/apply`)}
+            onClick={() => rememberNext(`/internships/${internship.id}/apply`)}
+            className="font-semibold text-blue-600 hover:underline"
+          >
+            New here? Create an account
+          </Link>
+        </p>
+      )}
       {internship.contactPerson && (
         <div className="pt-3 border-t border-zinc-100 space-y-1.5 text-sm">
           <p className="text-zinc-500 text-xs font-medium uppercase tracking-wide">Contact</p>
@@ -151,7 +173,7 @@ const InternshipDetails: React.FC = () => {
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
       <PageHeader
         breadcrumbs={[
-          { label: 'Dashboard', href: '/' },
+          ...(user ? [{ label: 'Dashboard', href: '/' }] : []),
           { label: 'Internships', href: '/internships' },
           { label: internship.postName },
         ]}

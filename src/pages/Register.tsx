@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { resolveNext, rememberNext, withNext } from '../lib/returnTo';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -73,6 +74,11 @@ const iconWrap =
 const labelClass = 'text-zinc-700 font-semibold text-xs uppercase tracking-wider';
 
 const Register: React.FC = () => {
+  const location = useLocation();
+  // Where the student was going (Apply on a public internship). Kept through
+  // the verification email so they land there after their first sign in.
+  const next = resolveNext(location.search);
+  const applying = /^\/internships\/[^/]+\/apply$/.test(next);
   const [isLoading, setIsLoading] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
@@ -127,7 +133,9 @@ const Register: React.FC = () => {
         semester: Number(data.semester),
         email: data.email,
         password: data.password,
+        ...(next ? { next } : {}),
       });
+      if (next) rememberNext(next);
       // No session on signup: the college address has to be proven first, so
       // send them to check their mail rather than into the app.
       setRegisteredEmail(data.email);
@@ -155,9 +163,10 @@ const Register: React.FC = () => {
           We sent a verification link to{' '}
           <span className="font-semibold text-zinc-700">{registeredEmail}</span>. Open it to activate
           your account — the link expires in 24 hours.
+          {applying ? ' After you sign in, you will go straight to your application form.' : ''}
         </p>
         <Link
-          to="/login"
+          to={withNext('/login', next)}
           className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#1e5bce] hover:text-blue-700"
         >
           <ArrowLeft className="h-4 w-4" /> Back to sign in
@@ -298,7 +307,7 @@ const Register: React.FC = () => {
             />
           </div>
           <p className="text-[11px] text-amber-600 -mt-2">
-            ⚠ Institute &amp; department are locked after signup — only the Admin can change them later.
+            ⚠ Please check your institute and department carefully before creating your account.
           </p>
 
           {/* Semester */}
@@ -436,7 +445,7 @@ const Register: React.FC = () => {
                 {/activat/i.test(registerError) && (
                   <>
                     {' '}
-                    <Link to="/verify-email" className="font-semibold underline underline-offset-2 hover:text-red-800">
+                    <Link to={withNext('/verify-email', next)} className="font-semibold underline underline-offset-2 hover:text-red-800">
                       Resend activation link
                     </Link>
                   </>
@@ -467,7 +476,7 @@ const Register: React.FC = () => {
           {/* Sign in link */}
           <p className="text-center text-sm text-zinc-500 font-medium pt-1">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-blue-600 hover:text-blue-700 transition-colors">
+            <Link to={withNext('/login', next)} className="font-semibold text-blue-600 hover:text-blue-700 transition-colors">
               Sign In
             </Link>
           </p>

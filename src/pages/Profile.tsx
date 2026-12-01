@@ -41,6 +41,8 @@ const schema = z.object({
   cgpa: z.string().optional(),
   backlogs: z.string().optional(),
   attendance: z.string().optional(),
+  degree: z.string().max(80).optional(),
+  passingYear: z.string().optional().refine((v) => !v || /^(19|20)\d{2}$/.test(v.trim()), 'Enter a 4-digit year'),
   institute: z.string().min(1, 'Select your institute'),
   department: z.string().min(1, 'Select your department'),
   semester: z.string().min(1, 'Select your semester'),
@@ -121,6 +123,8 @@ const Profile: React.FC = () => {
       cgpa: data.cgpa ? str(data.cgpa) : '',
       backlogs: str(data.backlogs),
       attendance: str(data.attendance),
+      degree: data.degree ?? '',
+      passingYear: data.passingYear ?? '',
       institute: (data as unknown as { institute?: string }).institute ?? '',
       department: data.department ?? '',
       semester: str(data.semester),
@@ -155,6 +159,8 @@ const Profile: React.FC = () => {
         cgpa: num(data.cgpa),
         backlogs: num(data.backlogs),
         attendance: num(data.attendance),
+        degree: (data.degree ?? '').trim(),
+        passingYear: (data.passingYear ?? '').trim(),
         institute: data.institute,
         department: data.department,
         semester: num(data.semester),
@@ -419,6 +425,15 @@ const Profile: React.FC = () => {
                 {editing ? (
                   <>
                     <div>
+                      <Label className="text-xs text-zinc-500 mb-1 block">Degree</Label>
+                      <Input {...register('degree')} placeholder="B.Tech, BCA…" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-zinc-500 mb-1 block">Passing Year</Label>
+                      <Input {...register('passingYear')} placeholder="2027" inputMode="numeric" className="font-mono" />
+                      {errors.passingYear ? <p className="text-xs text-red-600 mt-1">{errors.passingYear.message}</p> : null}
+                    </div>
+                    <div>
                       <Label className="text-xs text-zinc-500 mb-1 block">Overall CGPA</Label>
                       <Input type="number" step="0.01" min="0" max="10" {...register('cgpa')} className="font-mono" />
                     </div>
@@ -433,6 +448,8 @@ const Profile: React.FC = () => {
                   </>
                 ) : (
                   [
+                    { label: 'Degree', value: profile.degree || '—' },
+                    { label: 'Passing Year', value: profile.passingYear || '—' },
                     { label: 'Overall CGPA', value: (profile.cgpa ?? 0).toFixed(2) },
                     { label: 'Live Backlogs', value: profile.backlogs ?? 0 },
                     { label: 'Attendance %', value: `${profile.attendance ?? 0}%` },

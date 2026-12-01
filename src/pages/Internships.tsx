@@ -13,6 +13,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { formatDate } from '../lib/dateUtils';
 import { useLiveLoad } from '../hooks/useLiveLoad';
+import { useAuth } from '../hooks/useAuth';
 
 const DURATIONS = ['All', '1 Month', '2 Months', '3 Months', '4 Months', '6 Months'];
 const STATUSES = ['All', 'Open', 'Closed'];
@@ -95,6 +96,8 @@ const Internships: React.FC = () => {
   const [duration, setDuration] = useState('All');
   const [status, setStatus] = useState('All');
   const [showFilters, setShowFilters] = useState(false);
+  // Public page: visitors have no dashboard to go back to.
+  const { isAuthenticated } = useAuth();
 
   useLiveLoad(async () => {
     try {
@@ -127,7 +130,7 @@ const Internships: React.FC = () => {
       <PageHeader
         title="Available Internships"
         subtitle={`${openCount} open position${openCount !== 1 ? 's' : ''} available`}
-        breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Internships' }]}
+        breadcrumbs={isAuthenticated ? [{ label: 'Dashboard', href: '/' }, { label: 'Internships' }] : undefined}
       />
 
       {/* Search & Filter bar */}

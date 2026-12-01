@@ -322,7 +322,7 @@ async function register(payload) {
       email,
       enrollmentNumber,
       department: payload.department,
-      verifyUrl: verifyLink(verifyToken.raw),
+      verifyUrl: verifyLink(verifyToken.raw, payload.next),
       expiresInHours: Math.round(VERIFY_TOKEN_TTL_MS / 3600000),
     },
   }).catch(() => {});
@@ -525,10 +525,23 @@ async function resetPassword(token, newPassword) {
   );
 }
 
+/**
+ * Where the student was heading when they signed up (an internship or its
+ * application form), carried through the verification email so they land
+ * back there after signing in, even on another device. Only these in-app
+ * paths are accepted: anything else would make the link an open redirect.
+ */
+const NEXT_PATH = /^\/internships\/[A-Za-z0-9_-]{1,80}(\/apply)?$/;
+function safeNext(next) {
+  const v = typeof next === 'string' ? next.trim() : '';
+  return NEXT_PATH.test(v) ? v : '';
+}
+
 /** Absolute URL the student clicks to prove they own the address. */
-function verifyLink(raw) {
+function verifyLink(raw, next) {
   const base = String(env.loginUrl || env.frontendOrigin || '').replace(/\/+$/, '');
-  return `${base}/verify-email?token=${raw}`;
+  const n = safeNext(next);
+  return `${base}/verify-email?token=${raw}${n ? `&next=${encodeURIComponent(n)}` : ''}`;
 }
 
 /**
@@ -564,7 +577,7 @@ async function verifyEmail(token) {
  * Re-send the verification link. Silent for unknown or already-verified
  * accounts so this cannot be used to discover which addresses are registered.
  */
-async function resendVerification(email) {
+async function resendVerification(email, next) {
   const normalized = String(email || '').trim().toLowerCase();
   if (!isEmail(normalized)) throw new ApiError(400, 'Enter a valid email address.');
 
@@ -606,7 +619,7 @@ async function resendVerification(email) {
       email: normalized,
       enrollmentNumber: student?.enrollmentNumber,
       department: student?.department,
-      verifyUrl: verifyLink(t.raw),
+      verifyUrl: verifyLink(t.raw, next),
       expiresInHours: Math.round(VERIFY_TOKEN_TTL_MS / 3600000),
     },
   }).catch(() => {});

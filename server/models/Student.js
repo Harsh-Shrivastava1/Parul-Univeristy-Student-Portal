@@ -48,6 +48,8 @@ const studentSchema = new Schema(
     languages: { type: [String], default: [] },
     backlogs: { type: Number, default: 0 },
     attendance: { type: Number, default: 0 },
+    degree: { type: String, default: '' },
+    passingYear: { type: String, default: '' },
     // Nested path (not a subdocument) so Mongoose does not inject a stray _id.
     spiScores: {
       sem1: { type: Number }, sem2: { type: Number }, sem3: { type: Number }, sem4: { type: Number },

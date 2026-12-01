@@ -47,7 +47,7 @@ const verifyEmail = asyncHandler(async (req, res) => {
 });
 
 const resendVerification = asyncHandler(async (req, res) => {
-  await authService.resendVerification((req.body || {}).email);
+  await authService.resendVerification((req.body || {}).email, (req.body || {}).next);
   // Always the same answer: this must not reveal which addresses are registered.
   res.json({ success: true, data: { message: 'If that account needs verification, a new link is on its way.' } });
 });

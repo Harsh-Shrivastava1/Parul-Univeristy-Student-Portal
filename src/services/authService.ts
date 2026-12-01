@@ -10,6 +10,8 @@ export interface RegisterPayload {
   semester: number;
   email: string;
   password: string;
+  /** In-app page to return to after verifying (put into the verification link). */
+  next?: string;
 }
 
 /**
@@ -53,8 +55,8 @@ export const authService = {
 
   /** Ask for a fresh verification link. Always resolves — the server answer is
    *  deliberately the same whether or not the address is registered. */
-  resendVerification: async (email: string): Promise<void> => {
-    await api.post<void>('/auth/resend-verification', { email });
+  resendVerification: async (email: string, next?: string): Promise<void> => {
+    await api.post<void>('/auth/resend-verification', { email, ...(next ? { next } : {}) });
   },
 
   // Self-service password change (authenticated): current (or temp) password

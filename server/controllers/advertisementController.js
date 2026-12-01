@@ -9,10 +9,20 @@ const visibleFilter = {
   status: { $in: ['Published', 'Open'] },
 };
 
-// GET /api/advertisements  (TEC-owned, read-only)
+// The page is public, so a visitor without a student login does not get the
+// Internship Cell staff contact (name and email): a public page would hand
+// those to scrapers. Signed-in students see them as before.
+const isStudent = (req) => !!(req.user && req.user.role === 'student');
+function forViewer(req, internship) {
+  if (!internship || isStudent(req)) return internship;
+  const { contactPerson, contactEmail, ...rest } = internship;
+  return rest;
+}
+
+// GET /api/advertisements  (TEC-owned, read-only, public)
 const list = asyncHandler(async (req, res) => {
   const docs = await Advertisement.find(visibleFilter).lean();
-  let data = docs.map(toInternship).filter(Boolean);
+  let data = docs.map(toInternship).filter(Boolean).map((i) => forViewer(req, i));
 
   const q = (req.query.q || '').toString().trim().toLowerCase();
   if (q) {
@@ -28,7 +38,7 @@ const list = asyncHandler(async (req, res) => {
   res.json({ success: true, data });
 });
 
-// GET /api/advertisements/:id  (TEC-owned, read-only)
+// GET /api/advertisements/:id  (TEC-owned, read-only, public)
 const getOne = asyncHandler(async (req, res) => {
   // Apply the SAME visibility filter the list route uses. Checking only
   // isDeleted let any student read a Draft, Closed or Archived advertisement by
@@ -39,7 +49,7 @@ const getOne = asyncHandler(async (req, res) => {
     ...visibleFilter,
   }).lean();
   if (!ad) throw new ApiError(404, 'Internship not found.');
-  res.json({ success: true, data: toInternship(ad) });
+  res.json({ success: true, data: forViewer(req, toInternship(ad)) });
 });
 
 module.exports = { list, getOne };

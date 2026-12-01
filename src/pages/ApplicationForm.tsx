@@ -14,7 +14,7 @@ import { applicationService } from '../services/applicationService';
 import { profileService } from '../services/profileService';
 import { instituteService, type InstituteOption } from '../services/departmentService';
 import { useAuth } from '../hooks/useAuth';
-import type { Internship, User as StudentUser } from '../types';
+import type { ApplicationFormData, Internship, User as StudentUser } from '../types';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
@@ -33,6 +33,17 @@ const spiNum = z.preprocess(
   (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? undefined : Number(v)),
   z.number().min(0, 'Min 0').max(10, 'Max 10').optional(),
 );
+
+// Longest free text, sized so the printed application form stays one A4 page.
+// The Internship Cell backend enforces the same numbers (APPLICATION_TEXT_LIMITS).
+const TASKS_MAX = 500;
+const SUPPORT_MAX = 250;
+
+// The printed form uses a standard PDF font: English letters, digits and common
+// punctuation only. Emoji and Hindi (or any other script) cannot be printed, so
+// they are removed as the student types or pastes.
+const NOT_PRINTABLE = /[^\t\n\r\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC]/g;
+const printableOnly = (v: string) => v.replace(NOT_PRINTABLE, '');
 
 const schema = z.object({
   date: z.string(),
@@ -57,8 +68,8 @@ const schema = z.object({
   backlogs: z.preprocess((v) => (v === '' ? undefined : Number(v)), z.number().min(0, 'Cannot be negative').int()),
   semester: z.preprocess((v) => (v === '' ? undefined : Number(v)), z.number().min(1).max(8)),
   attendance: z.preprocess((v) => (v === '' ? undefined : Number(v)), z.number().min(0).max(100, 'Max 100%')),
-  tasksCanPerform: z.string().min(20, 'Provide at least 20 characters'),
-  supportInformation: z.string().optional(),
+  tasksCanPerform: z.string().trim().min(20, 'Provide at least 20 characters').max(TASKS_MAX, `Keep it within ${TASKS_MAX} characters`),
+  supportInformation: z.string().trim().max(SUPPORT_MAX, `Keep it within ${SUPPORT_MAX} characters`).optional(),
   reference1Name: z.string().optional(),
   reference1Designation: z.string().optional(),
   reference1Contact: z.string().optional(),
@@ -88,6 +99,67 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
+
+// ─── Prefill ──────────────────────────────────────────────────────────────────
+
+type PreviousForm = Partial<ApplicationFormData> & { degree?: string; passingYear?: string };
+
+/**
+ * Every field the student filled before, so a new application starts filled
+ * in. The profile comes first; the student's latest application fills what
+ * the profile lacks (degree and passing year were never saved to the profile
+ * before Dec 2026). The per-application part (tasks, statement, references,
+ * declaration, signature) always starts empty.
+ */
+function prefillValues(user: StudentUser, postName: string, today: string, prev?: PreviousForm): Partial<FormValues> {
+  const p: PreviousForm = prev ?? {};
+  const str = (own: unknown, old: unknown) => {
+    const o = typeof own === 'string' ? own.trim() : '';
+    return o || (typeof old === 'string' ? old.trim() : '');
+  };
+  // 0 on the profile means "never filled", except for backlogs.
+  const num = (own: unknown, old: unknown) => {
+    const o = Number(own);
+    if (own !== null && own !== '' && Number.isFinite(o) && o > 0) return o;
+    const f = Number(old);
+    return old !== null && old !== undefined && old !== '' && Number.isFinite(f) ? f : undefined;
+  };
+  const dob = str(user.dateOfBirth, p.dateOfBirth);
+  const ownSpi = (user.spiScores ?? {}) as Record<string, unknown>;
+  const oldSpi = (p.spiScores ?? {}) as Record<string, unknown>;
+  const spi = (k: string) => num(ownSpi[k], oldSpi[k]);
+  return {
+    date: today,
+    // Locked to the signup values — see the read-only fields below.
+    instituteName: str(user.institute, p.instituteName),
+    departmentName: str(user.department, p.departmentName),
+    degree: str(user.degree, p.degree),
+    passingYear: str(user.passingYear, p.passingYear),
+    position: postName,
+    fullName: user.name ?? '',
+    enrollmentNumber: user.enrollmentNumber ?? '',
+    contact: str(user.contact, p.contact),
+    email: user.email ?? '',
+    presentAddress: str(user.address, p.presentAddress),
+    fatherName: str(user.fatherName, p.fatherName),
+    motherName: str(user.motherName, p.motherName),
+    dateOfBirth: dob && !isNaN(new Date(dob).getTime()) ? new Date(dob).toISOString().split('T')[0] : dob,
+    gender: str(user.gender, p.gender),
+    languagesKnown: str((user.languages ?? []).join(', '), p.languagesKnown),
+    cgpa: num(user.cgpa, p.cgpa),
+    backlogs: Number(user.cgpa) > 0 ? (user.backlogs ?? 0) : (num(p.backlogs, undefined) ?? user.backlogs ?? 0),
+    semester: num(user.semester, p.semester),
+    attendance: num(user.attendance, p.attendance),
+    sem1: spi('sem1'), sem2: spi('sem2'), sem3: spi('sem3'), sem4: spi('sem4'),
+    sem5: spi('sem5'), sem6: spi('sem6'), sem7: spi('sem7'), sem8: spi('sem8'),
+    tasksCanPerform: '',
+    supportInformation: '',
+    reference1Name: '', reference1Designation: '', reference1Contact: '',
+    reference2Name: '', reference2Designation: '', reference2Contact: '',
+    declarationAccepted: false,
+    digitalSignature: '',
+  };
+}
 
 // ─── Section Card ─────────────────────────────────────────────────────────────
 
@@ -154,6 +226,7 @@ const ApplicationForm: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
   const [resetDialog, setResetDialog] = useState(false);
+  const [previousForm, setPreviousForm] = useState<PreviousForm | undefined>();
   const today = new Date().toISOString().split('T')[0];
 
   const { register, handleSubmit, reset, setValue, watch, setError, formState: { errors } } =
@@ -191,13 +264,17 @@ const ApplicationForm: React.FC = () => {
       ? [selectedDept, ...instituteDepts]
       : instituteDepts;
 
-  // Load internship + check existing application + prefill
+  // Load internship + check existing application + prefill. Keyed on the user
+  // id, not the user object: the object is replaced whenever the tab regains
+  // focus (session re-check), and re-running this wiped what had been typed.
   useEffect(() => {
     if (!id || !user) return;
+    let active = true;
     Promise.all([
       internshipService.getInternshipById(id),
       applicationService.getApplications(user.id).catch(() => []),
     ]).then(([data, existingApps]) => {
+      if (!active) return;
       setInternship(data ?? null);
       const existing = existingApps.find(
         (a) => a.internshipId === id || a.internship?.id === id
@@ -205,40 +282,15 @@ const ApplicationForm: React.FC = () => {
       if (existing) {
         setSubmittedAppId(existing.id);
       }
+      // Newest first from the server: the latest form fills profile gaps.
+      const prev = existingApps.find((a) => a.formData)?.formData as PreviousForm | undefined;
+      setPreviousForm(prev);
       setLoading(false);
-      if (data && user) {
-        reset({
-          date: today,
-          instituteName: (user as any).institute || '',
-          // Locked to the signup values — see the read-only fields below.
-          departmentName: user.department ?? '',
-          // Autofilled from the student's saved profile (editable each time).
-          degree: (user as any).degree ?? '',
-          passingYear: (user as any).passingYear ?? '',
-          position: data.postName,
-          fullName: user.name ?? '',
-          enrollmentNumber: user.enrollmentNumber ?? '',
-          contact: user.contact ?? '',
-          email: user.email ?? '',
-          presentAddress: user.address ?? '',
-          fatherName: user.fatherName ?? '',
-          motherName: user.motherName ?? '',
-          dateOfBirth: user.dateOfBirth ? (!isNaN(new Date(user.dateOfBirth).getTime()) ? new Date(user.dateOfBirth).toISOString().split('T')[0] : user.dateOfBirth) : '',
-          gender: user.gender ?? '',
-          languagesKnown: (user.languages ?? []).join(', '),
-          cgpa: user.cgpa ?? undefined,
-          backlogs: user.backlogs ?? 0,
-          semester: user.semester ?? undefined,
-          attendance: user.attendance ?? undefined,
-          sem1: user.spiScores?.sem1, sem2: user.spiScores?.sem2,
-          sem3: user.spiScores?.sem3, sem4: user.spiScores?.sem4,
-          sem5: user.spiScores?.sem5, sem6: user.spiScores?.sem6,
-          sem7: user.spiScores?.sem7, sem8: user.spiScores?.sem8,
-          declarationAccepted: false,
-        });
-      }
+      if (data) reset(prefillValues(user, data.postName, today, prev));
     });
-  }, [id, user]);
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, user?.id]);
 
   const onSubmit = async (data: FormValues) => {
     // Refuse before anything is sent. The server repeats this check.
@@ -320,13 +372,7 @@ const ApplicationForm: React.FC = () => {
 
   const handleReset = () => {
     if (!id || !user || !internship) return;
-    reset({
-      date: today, instituteName: (user as any).institute || '',
-      departmentName: user.department ?? '', degree: (user as any).degree ?? '', passingYear: (user as any).passingYear ?? '', position: internship.postName,
-      fullName: user.name ?? '', enrollmentNumber: user.enrollmentNumber ?? '',
-      contact: user.contact ?? '', email: user.email ?? '',
-      presentAddress: user.address ?? '', declarationAccepted: false
-    });
+    reset(prefillValues(user, internship.postName, today, previousForm));
     setResetDialog(false);
     toast.info('Form reset.');
   };
@@ -611,8 +657,8 @@ const ApplicationForm: React.FC = () => {
         {/* ── 4: Tasks ── */}
         <Section id="sec-4" num={4} icon={<Briefcase size={14} />} title="Relevant Tasks / Experience">
           <Field label="Tasks You Can Perform" required error={errors.tasksCanPerform?.message}
-            hint="Describe skills, projects, or experience relevant to this role (min. 20 characters)">
-            <Textarea {...register('tasksCanPerform')}
+            hint={`Describe skills, projects, or experience relevant to this role (20–${TASKS_MAX} characters) · ${(watch('tasksCanPerform') ?? '').length}/${TASKS_MAX}`}>
+            <Textarea {...register('tasksCanPerform', { onChange: (e) => { const c = printableOnly(e.target.value); if (c !== e.target.value) setValue('tasksCanPerform', c, { shouldValidate: true }); } })} maxLength={TASKS_MAX}
               placeholder="List tasks you can do or have done in work that might relate to this position…"
               className={ta} rows={5} />
           </Field>
@@ -620,8 +666,8 @@ const ApplicationForm: React.FC = () => {
 
         {/* ── 5: Support ── */}
         <Section id="sec-5" num={5} icon={<MessageSquare size={14} />} title="Support Information">
-          <Field label="Additional Statement" error={errors.supportInformation?.message} hint="Optional">
-            <Textarea {...register('supportInformation')}
+          <Field label="Additional Statement" error={errors.supportInformation?.message} hint={`Optional · up to ${SUPPORT_MAX} characters · ${(watch('supportInformation') ?? '').length}/${SUPPORT_MAX}`}>
+            <Textarea {...register('supportInformation', { onChange: (e) => { const c = printableOnly(e.target.value); if (c !== e.target.value) setValue('supportInformation', c, { shouldValidate: true }); } })} maxLength={SUPPORT_MAX}
               placeholder="Any information you wish to provide in support of your application…"
               className={ta} rows={3} />
           </Field>
@@ -660,6 +706,7 @@ const ApplicationForm: React.FC = () => {
           <div className="flex items-start gap-3 p-3.5 bg-zinc-50 rounded-lg border border-zinc-200">
             <Checkbox
               id="declaration"
+              checked={!!watch('declarationAccepted')}
               onCheckedChange={(c) => setValue('declarationAccepted', !!c)}
               className="mt-0.5 border-zinc-300 data-[state=checked]:bg-zinc-800 data-[state=checked]:border-zinc-800"
             />

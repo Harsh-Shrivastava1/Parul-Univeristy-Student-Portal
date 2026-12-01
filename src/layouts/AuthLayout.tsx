@@ -1,6 +1,7 @@
 import React from 'react';
-import { Outlet, Navigate } from 'react-router-dom';
+import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { resolveNext } from '../lib/returnTo';
 import { motion } from 'framer-motion';
 import {
   Dialog,
@@ -58,9 +59,12 @@ const MODAL_CONTENT = {
 
 export const AuthLayout: React.FC = () => {
   const { isAuthenticated } = useAuth();
+  const location = useLocation();
 
+  // Signed in (just now, or already): continue to where the student was going,
+  // e.g. the application form they clicked Apply on, else the dashboard.
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={resolveNext(location.search) || '/'} replace />;
   }
 
   return (

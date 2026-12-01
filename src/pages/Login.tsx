@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { resolveNext, clearNext, withNext } from '../lib/returnTo';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,7 +17,7 @@ import {
   FormLabel,
   FormMessage,
 } from '../components/ui/form';
-import { Loader2, Eye, EyeOff, AlertCircle, Lock, User as UserIcon, ArrowRight } from 'lucide-react';
+import { Loader2, Eye, EyeOff, AlertCircle, Lock, User as UserIcon, ArrowRight, Info } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const loginSchema = z.object({
@@ -29,7 +30,12 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
+  // Where the student was going (Apply on a public internship, or a page that
+  // needed sign in). Empty: the dashboard.
+  const next = resolveNext(location.search);
+  const applying = /^\/internships\/[^/]+\/apply$/.test(next);
   const [isLoading, setIsLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -44,8 +50,10 @@ const Login: React.FC = () => {
     setLoginError(null);
     try {
       const user = await authService.login(data.enrollmentNumber || '', data.password || '');
+      // One-time: a remembered destination must not hijack a later sign in.
+      clearNext();
       login(user);
-      navigate('/');
+      navigate(next || '/', { replace: true });
     } catch (err) {
       // Wrong details stay generic; anything else (not activated, deactivated)
       // is the server's own wording, which tells the student what to do next.
@@ -76,6 +84,13 @@ const Login: React.FC = () => {
         <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">Sign In</h2>
         <p className="text-zinc-500 text-sm mt-1.5 font-medium">Continue to your internship portal account</p>
       </div>
+
+      {applying && (
+        <div className="mb-6 flex gap-2.5 p-3.5 bg-blue-50 border border-blue-100 rounded-xl text-sm text-blue-800">
+          <Info size={16} className="flex-shrink-0 mt-0.5" />
+          <span>Sign in to continue your application. New here? <Link to={withNext('/register', next)} className="font-semibold underline underline-offset-2">Create an account</Link> first.</span>
+        </div>
+      )}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
@@ -177,7 +192,7 @@ const Login: React.FC = () => {
                 {/activat/i.test(loginError) && (
                   <>
                     {' '}
-                    <Link to="/verify-email" className="font-semibold underline underline-offset-2 hover:text-red-800">
+                    <Link to={withNext('/verify-email', next)} className="font-semibold underline underline-offset-2 hover:text-red-800">
                       Resend activation link
                     </Link>
                   </>
@@ -208,7 +223,7 @@ const Login: React.FC = () => {
           {/* Create account link */}
           <p className="text-center text-sm text-zinc-500 font-medium pt-1">
             Don't have an account?{' '}
-            <Link to="/register" className="font-semibold text-blue-600 hover:text-blue-700 transition-colors">
+            <Link to={withNext('/register', next)} className="font-semibold text-blue-600 hover:text-blue-700 transition-colors">
               Create Account
             </Link>
           </p>

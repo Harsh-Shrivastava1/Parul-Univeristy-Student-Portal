@@ -102,6 +102,15 @@ function validateProfilePatch(body) {
     out.semester = n;
   }
 
+  // Degree + passing year. The controller maps them, but they were never let
+  // through here, so every save silently dropped them.
+  if (b.degree !== undefined) out.degree = ensureMax(trim(String(b.degree ?? '')), 80, 'Degree');
+  if (b.passingYear !== undefined) {
+    const y = trim(String(b.passingYear ?? ''));
+    if (y && !/^(19|20)\d{2}$/.test(y)) throw new ApiError(400, 'Passing year must be a 4-digit year, e.g. 2027.');
+    out.passingYear = y;
+  }
+
   if (b.fatherName !== undefined) out.fatherName = ensureMax(trim(b.fatherName), MAX.name, "Father's name");
   if (b.motherName !== undefined) out.motherName = ensureMax(trim(b.motherName), MAX.name, "Mother's name");
   if (b.dateOfBirth !== undefined) out.dateOfBirth = ensureMax(trim(b.dateOfBirth), 40, 'Date of birth');

@@ -206,23 +206,54 @@ export async function generateApplicationPDF(app: Application): Promise<void> {
   });
   y += 8;
 
-  // ── SEC 4: TASKS ─────────────────────────────────────────────────────────────
-  y = sectionTitle(doc, '4. Relevant Tasks / Experience', y, lm, W);
-  const taskLines = doc.splitTextToSize(fd?.tasksCanPerform ?? '—', cw);
+  // ── SEC 4 + 5: FREE TEXT, fitted to the one page ─────────────────────────────
+  // These used to be cut at 4 and 3 lines. Measure the room left above
+  // References → Signature (fixed layout) and the footer, and shrink the font
+  // until both paragraphs fit. Only at the smallest size is the rest cut, with
+  // an ellipsis. The form caps the text (500 / 250 characters), so that should
+  // only happen for very old applications.
+  const declText = 'I hereby declare that the information provided by me is true and accurate. Any false or misleading information may disqualify me from the internship program.';
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(8);
+  const declCount = doc.splitTextToSize(declText, cw - 5).length;
+  const TITLE_H = 11; // sectionTitle()
+  const bottomH = (TITLE_H + 13) + (TITLE_H + declCount * 4.5 + 4 + 6) + (TITLE_H + 16 + 4);
+  const textRoom = (H - 12) - bottomH - y - 2 * TITLE_H - 2 * 4;
+  const tasksText = String(fd?.tasksCanPerform ?? '').trim() || '—';
+  const suppText = String(fd?.supportInformation ?? '').trim() || '(Not provided)';
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(20, 20, 20);
-  doc.text(taskLines.slice(0, 4), lm, y);
-  y += Math.min(taskLines.length, 4) * 4.5 + 4;
+  let fs = 9;
+  const lh = (size: number) => size * 0.5; // mm per line (9pt → 4.5mm, as before)
+  const split = (t: string) => { doc.setFontSize(fs); return doc.splitTextToSize(t, cw) as string[]; };
+  let taskLines = split(tasksText);
+  let suppLines = split(suppText);
+  while (fs > 7 && (taskLines.length + suppLines.length) * lh(fs) > textRoom) {
+    fs -= 0.25;
+    taskLines = split(tasksText);
+    suppLines = split(suppText);
+  }
+  const maxLines = Math.max(2, Math.floor(textRoom / lh(fs)));
+  if (taskLines.length + suppLines.length > maxLines) {
+    const sKeep = Math.min(suppLines.length, Math.max(1, Math.floor(maxLines / 3)));
+    const tKeep = Math.max(1, maxLines - sKeep);
+    const cut = (lines: string[], keep: number) =>
+      lines.length > keep ? [...lines.slice(0, keep - 1), `${lines[keep - 1].replace(/\s*\S*$/, '')} …`] : lines;
+    taskLines = cut(taskLines, tKeep);
+    suppLines = cut(suppLines, sKeep);
+  }
+  const para = (lines: string[]) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(fs);
+    doc.setTextColor(20, 20, 20);
+    doc.text(lines, lm, y, { lineHeightFactor: 1.42 });
+    y += lines.length * lh(fs) + 4;
+  };
 
-  // ── SEC 5: SUPPORT ───────────────────────────────────────────────────────────
+  y = sectionTitle(doc, '4. Relevant Tasks / Experience', y, lm, W);
+  para(taskLines);
+
   y = sectionTitle(doc, '5. Support Information', y, lm, W);
-  const suppLines = doc.splitTextToSize(fd?.supportInformation || '(Not provided)', cw);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(20, 20, 20);
-  doc.text(suppLines.slice(0, 3), lm, y);
-  y += Math.min(suppLines.length, 3) * 4.5 + 4;
+  para(suppLines);
 
   // ── SEC 6: REFERENCES ────────────────────────────────────────────────────────
   y = sectionTitle(doc, '6. References', y, lm, W);
@@ -249,8 +280,7 @@ export async function generateApplicationPDF(app: Application): Promise<void> {
 
   // ── SEC 7: DECLARATION ───────────────────────────────────────────────────────
   y = sectionTitle(doc, '7. Declaration', y, lm, W);
-  const decl = 'I hereby declare that the information provided by me is true and accurate. Any false or misleading information may disqualify me from the internship program.';
-  const declLines = doc.splitTextToSize(decl, cw - 5);
+  const declLines = doc.splitTextToSize(declText, cw - 5);
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(8);
   doc.setTextColor(80, 80, 80);

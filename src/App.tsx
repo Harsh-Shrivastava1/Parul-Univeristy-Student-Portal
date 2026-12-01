@@ -1,10 +1,12 @@
 import React, { Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { AuthLayout } from './layouts/AuthLayout';
 import { DashboardLayout } from './layouts/DashboardLayout';
+import { PublicLayout } from './layouts/PublicLayout';
+import { withNext } from './lib/returnTo';
 
 // Lazy load pages
 const Login = React.lazy(() => import('./pages/Login'));
@@ -26,11 +28,25 @@ const Internship = React.lazy(() => import('./pages/Internship'));
 
 const queryClient = new QueryClient();
 
+// Signed-out visitors: the home page shows the public openings; any other
+// student page goes to sign in and comes back to it afterwards.
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
   if (isLoading) return <LoadingScreen />;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) {
+    if (location.pathname === '/') return <Navigate to="/internships" replace />;
+    return <Navigate to={withNext('/login', location.pathname + location.search)} replace />;
+  }
   return <>{children}</>;
+};
+
+// Pages anyone may open (the openings and an internship's details). Students
+// keep their usual sidebar layout; visitors get the public header.
+const OpenLayout = () => {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return <LoadingScreen />;
+  return isAuthenticated ? <DashboardLayout /> : <PublicLayout />;
 };
 
 const LoadingScreen = () => (
@@ -60,6 +76,12 @@ function App() {
                 <Route path="/verify-email" element={<VerifyEmail />} />
               </Route>
 
+              {/* Public: openings and internship details, no account needed */}
+              <Route element={<OpenLayout />}>
+                <Route path="/internships" element={<Internships />} />
+                <Route path="/internships/:id" element={<InternshipDetails />} />
+              </Route>
+
               {/* Protected Routes */}
               <Route
                 path="/"
@@ -70,8 +92,6 @@ function App() {
                 }
               >
                 <Route index element={<Dashboard />} />
-                <Route path="internships" element={<Internships />} />
-                <Route path="internships/:id" element={<InternshipDetails />} />
                 <Route path="internships/:id/apply" element={<ApplicationForm />} />
                 <Route path="applications" element={<MyApplications />} />
                 <Route path="applications/:id/status" element={<ApplicationStatus />} />

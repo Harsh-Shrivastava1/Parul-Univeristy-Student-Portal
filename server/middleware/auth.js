@@ -24,6 +24,24 @@ function requireAuth(req, res, next) {
   }
 }
 
+/**
+ * For public pages: attaches req.user when a valid token is sent, and carries
+ * on as a visitor otherwise. An expired or bad token is NOT an error here,
+ * because a 401 would make the SPA try to renew a session the visitor does
+ * not have and fail the page.
+ */
+function optionalAuth(req, res, next) {
+  const token = bearerToken(req) || (req.cookies && req.cookies[ACCESS_COOKIE]);
+  if (token) {
+    try {
+      req.user = verifyAccess(token);
+    } catch {
+      req.user = undefined;
+    }
+  }
+  return next();
+}
+
 /** Restricts a route to student accounts only. */
 function requireStudent(req, res, next) {
   if (!req.user || req.user.role !== 'student') {
@@ -32,4 +50,4 @@ function requireStudent(req, res, next) {
   return next();
 }
 
-module.exports = { requireAuth, requireStudent };
+module.exports = { requireAuth, optionalAuth, requireStudent };

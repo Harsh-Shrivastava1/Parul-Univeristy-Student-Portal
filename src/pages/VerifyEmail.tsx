@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { authService } from '../services/authService';
+import { resolveNext, rememberNext, withNext } from '../lib/returnTo';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Loader2, CheckCircle2, AlertCircle, MailCheck, ArrowLeft } from 'lucide-react';
@@ -18,6 +19,10 @@ type State = 'working' | 'done' | 'failed' | 'resend';
 const VerifyEmail: React.FC = () => {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
+  // From the verification link (the server adds it when the student signed up
+  // from an internship), or remembered in this browser.
+  const next = resolveNext(window.location.search);
+  const applying = /^\/internships\/[^/]+\/apply$/.test(next);
 
   // Opened without a token (the "Resend activation link" on sign-in / signup):
   // there is nothing to verify, just offer a new link.
@@ -35,7 +40,10 @@ const VerifyEmail: React.FC = () => {
     ran.current = true;
     authService
       .verifyEmail(token)
-      .then(() => setState('done'))
+      .then(() => {
+        if (next) rememberNext(next);
+        setState('done');
+      })
       .catch((e) => {
         setError(e instanceof Error ? e.message : 'Could not verify this link.');
         setState('failed');
@@ -46,7 +54,7 @@ const VerifyEmail: React.FC = () => {
     if (sending) return;
     setSending(true);
     try {
-      await authService.resendVerification(resendTo.trim());
+      await authService.resendVerification(resendTo.trim(), next || undefined);
     } catch {
       // deliberately indistinguishable from success
     } finally {
@@ -70,8 +78,10 @@ const VerifyEmail: React.FC = () => {
             <CheckCircle2 className="h-6 w-6 text-emerald-600" />
           </div>
           <h1 className="text-xl font-semibold text-slate-900">Email verified</h1>
-          <p className="text-sm text-slate-500">Your account is ready. Sign in to continue.</p>
-          <Link to="/login">
+          <p className="text-sm text-slate-500">
+            Your account is ready. Sign in to continue{applying ? ' to your application form' : ''}.
+          </p>
+          <Link to={withNext('/login', next)}>
             <Button className="h-11 w-full rounded-xl bg-[#1e5bce] text-sm font-semibold hover:bg-blue-700">
               Go to sign in
             </Button>
@@ -130,7 +140,7 @@ const VerifyEmail: React.FC = () => {
         </>
       )}
 
-      <Link to="/login" className="flex items-center justify-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-700">
+      <Link to={withNext('/login', next)} className="flex items-center justify-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-700">
         <ArrowLeft className="h-4 w-4" /> Back to sign in
       </Link>
     </motion.div>
