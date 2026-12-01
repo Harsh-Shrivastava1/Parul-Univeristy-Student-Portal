@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { resolveNext, clearNext, withNext } from '../lib/returnTo';
+import { resolveNext, withNext } from '../lib/returnTo';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -50,8 +50,10 @@ const Login: React.FC = () => {
     setLoginError(null);
     try {
       const user = await authService.login(data.enrollmentNumber || '', data.password || '');
-      // One-time: a remembered destination must not hijack a later sign in.
-      clearNext();
+      // AuthLayout sends the student on (to `next`) and then forgets the
+      // remembered destination. Clearing it here, before the redirect, sent a
+      // student whose destination was only remembered (no ?next) to the
+      // dashboard: the login state renders before this navigation does.
       login(user);
       navigate(next || '/', { replace: true });
     } catch (err) {

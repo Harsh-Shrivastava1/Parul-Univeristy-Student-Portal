@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { resolveNext } from '../lib/returnTo';
+import { resolveNext, clearNext } from '../lib/returnTo';
 import { motion } from 'framer-motion';
 import {
   Dialog,
@@ -60,6 +60,11 @@ const MODAL_CONTENT = {
 export const AuthLayout: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
+  // The redirect below was decided during render, with the destination; only
+  // then forget it, so it cannot hijack a later sign in.
+  useEffect(() => {
+    if (isAuthenticated) clearNext();
+  }, [isAuthenticated]);
 
   // Signed in (just now, or already): continue to where the student was going,
   // e.g. the application form they clicked Apply on, else the dashboard.
