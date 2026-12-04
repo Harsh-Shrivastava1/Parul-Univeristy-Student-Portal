@@ -555,7 +555,16 @@ const ApplicationForm: React.FC = () => {
               <Input {...register('contact')} type="tel" placeholder="+91 9876543210" className={inp} />
             </Field>
             <Field label="Parul Email ID" required error={errors.email?.message}>
-              <Input {...register('email')} type="email" placeholder="name@paruluniversity.ac.in" className={inp} />
+              {/* The account email (enrollment number @paruluniversity.ac.in);
+                  it cannot be changed, so it is not edited here either. */}
+              <Input
+                {...register('email')}
+                type="email"
+                readOnly
+                tabIndex={-1}
+                title="Your account email — it cannot be changed"
+                className={`${inp} bg-zinc-50 text-zinc-500 cursor-default`}
+              />
             </Field>
             <Field label="Father's Name" error={errors.fatherName?.message}>
               <Input {...register('fatherName')} className={inp} />

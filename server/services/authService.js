@@ -147,6 +147,11 @@ function validateRegister(p) {
   if (!/@paruluniversity\.ac\.in$/i.test(email)) {
     return 'Only official Parul University email addresses (@paruluniversity.ac.in) are allowed.';
   }
+  // The college address is the enrollment number itself (owner decision,
+  // Dec 2026): 2403031570017 → 2403031570017@paruluniversity.ac.in.
+  if (email.toLowerCase() !== `${enrollment.toLowerCase()}@paruluniversity.ac.in`) {
+    return `Your college email must be your enrollment number: ${enrollment}@paruluniversity.ac.in.`;
+  }
   const pw = String(p.password || '');
   if (pw.length < 8 || pw.length > MAX.password || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) {
     return 'Password must be 8-200 characters and include a letter and a number.';

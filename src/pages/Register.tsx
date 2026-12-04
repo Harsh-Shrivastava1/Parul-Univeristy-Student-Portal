@@ -60,6 +60,11 @@ const registerSchema = z
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',
     path: ['confirmPassword'],
+  })
+  // The college email is the enrollment number (filled in from it below).
+  .refine((data) => data.email.trim().toLowerCase() === `${data.enrollmentNumber.trim().toLowerCase()}@paruluniversity.ac.in`, {
+    message: 'Your college email must be your enrollment number @paruluniversity.ac.in',
+    path: ['email'],
   });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
@@ -118,6 +123,13 @@ const Register: React.FC = () => {
   });
 
   // Departments belong to the selected institute; changing institute resets it.
+  // The email is always <enrollment number>@paruluniversity.ac.in.
+  const enrollmentValue = form.watch('enrollmentNumber');
+  useEffect(() => {
+    const e = (enrollmentValue || '').trim();
+    form.setValue('email', e ? `${e}@paruluniversity.ac.in` : '', { shouldValidate: form.formState.isSubmitted });
+  }, [enrollmentValue, form]);
+
   const selectedInstitute = form.watch('institute');
   const instituteDepts = institutes.find((i) => i.code === selectedInstitute)?.departments ?? [];
 
@@ -355,7 +367,16 @@ const Register: React.FC = () => {
                     <div className={iconWrap}>
                       <Mail size={18} />
                     </div>
-                    <Input type="email" placeholder="name@paruluniversity.ac.in" {...field} disabled={isLoading} className={inputClass} />
+                    <Input
+                      type="email"
+                      placeholder="Fills in from your enrollment number"
+                      {...field}
+                      readOnly
+                      tabIndex={-1}
+                      title="Your college email is your enrollment number @paruluniversity.ac.in"
+                      disabled={isLoading}
+                      className={`${inputClass} cursor-default text-zinc-600`}
+                    />
                   </div>
                 </FormControl>
                 <FormMessage />

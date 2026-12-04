@@ -21,7 +21,8 @@ const { reconcileNotifications } = require('../utils/applicationWatcher');
 // helped nobody. They are validated against the institute master data below.
 const EDITABLE = {
   contact: 'contactNumber',
-  email: 'email',
+  // email is NOT editable (owner decision, Dec 2026): it is the enrollment
+  // number @paruluniversity.ac.in, fixed at signup; updateProfile refuses a change.
   address: 'address',
   skills: 'skills',
   linkedIn: 'linkedIn',
@@ -61,6 +62,16 @@ const updateProfile = asyncHandler(async (req, res) => {
   if (!identity || !identity.student) throw new ApiError(404, 'Student profile not found.');
 
   const clean = validateProfilePatch(req.body || {});
+
+  // The email is fixed at signup (enrollment number @paruluniversity.ac.in).
+  // Sending the same address is harmless; a different one is refused.
+  if (clean.email !== undefined) {
+    const current = String(identity.student.email || identity.user.email || '').trim().toLowerCase();
+    if (clean.email && clean.email !== current) {
+      throw new ApiError(400, 'Your email address cannot be changed. It is your enrollment number @paruluniversity.ac.in.');
+    }
+    delete clean.email;
+  }
 
   // Institute and department are stored as plain text on this record and on
   // every application, and the Admin portal counts students by them. So they
