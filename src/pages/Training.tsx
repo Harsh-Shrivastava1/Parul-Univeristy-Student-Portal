@@ -128,7 +128,7 @@ export default function Training() {
                   </button>
                 ) : (
                   <p className="text-xs text-zinc-500 bg-zinc-50 p-3 rounded-lg border border-zinc-100">
-                    Attendance form will become available once your internship officially starts.
+                    Attendance form will become available once your training starts.
                   </p>
                 )}
               </div>

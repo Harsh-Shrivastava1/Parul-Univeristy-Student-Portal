@@ -282,7 +282,7 @@ const ApplicationStatus: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Attendance form download — shown only after internship starts */}
+                {/* Attendance form download — shown once the training has started */}
                 {showAttendanceDownload && (
                   <div className="mt-4 pt-4 border-t border-zinc-100">
                     <Button
@@ -388,7 +388,7 @@ const ApplicationStatus: React.FC = () => {
                                 </Button>
                               </div>
                             )}
-                            {step === 'Internship Starts' && isAttendanceFormAvailable(currentApp.status) && (
+                            {step === 'Training Starts' && isAttendanceFormAvailable(currentApp.status) && (
                               <div className="mt-2.5">
                                 <Button
                                   size="sm"
