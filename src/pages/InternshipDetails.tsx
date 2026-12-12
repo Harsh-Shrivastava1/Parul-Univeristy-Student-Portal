@@ -244,21 +244,6 @@ const InternshipDetails: React.FC = () => {
             </div>
           )}
 
-          {/* Tasks */}
-          <div className="bg-white border border-zinc-200 rounded-2xl p-6">
-            <h2 className="font-semibold text-zinc-900 mb-4">Tasks You'll Perform</h2>
-            <ul className="space-y-2.5">
-              {internship.tasks.map((t, i) => (
-                <li key={i} className="flex items-start gap-3 text-sm text-zinc-700">
-                  <span className="w-5 h-5 bg-blue-100 text-blue-700 text-xs font-bold rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                    {i + 1}
-                  </span>
-                  {t}
-                </li>
-              ))}
-            </ul>
-          </div>
-
           {/* Skills */}
           <div className="bg-white border border-zinc-200 rounded-2xl p-6">
             <h2 className="font-semibold text-zinc-900 mb-4 flex items-center gap-2">
