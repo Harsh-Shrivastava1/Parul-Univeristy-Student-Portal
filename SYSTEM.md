@@ -229,6 +229,18 @@ Notes:
   * Deleting a student also releases the enrollment number (`null`) so the
     person can sign up again. Lookups everywhere prefer live rows over deleted
     ones.
+  * **Finding accounts** (Dec 2026): the search box matches name, email **and
+    enrollment number** (from the profile, and from applications for a
+    deleted account whose number was released). **Status → Deleted** lists the
+    soft-deleted accounts, which every other filter hides; their only action is
+    **Delete permanently**. Student rows show the enrollment number under the
+    name.
+  * **Remove student data** (User Management header, Dec 2026): enter one
+    enrollment number or email, see what would go (accounts, live or deleted;
+    applications; trainings), then delete it all permanently. It also finds
+    applications and trainings left without any account. Same purge as above
+    (`purgeStudentData` / `previewStudentData` in `userPurgeService.ts`),
+    exact match only, never by name; a staff email is refused.
 * **Permanent delete** (Admin → User Management → "Delete permanently"). It is
   available for any role except admin, and an admin cannot purge their own
   account.
