@@ -415,6 +415,12 @@ After any closing status the student **may apply to other internships**.
 | Rejection | Rejected, Rejected by Department, Terminated |
 
 * Row menus and bulk buttons show only the actions valid for the selected rows.
+* **Reject is immediate** (Dec 2026). The old 30-second "will be rejected /
+  Undo" toast was removed; a rejection is reversed with **Undo rejection**.
+* **Back from an application** (Dec 2026) returns to the list page it was
+  opened from (`?from=`, `frontend/src/lib/list-return.ts`), not always to
+  Applications. Each list keeps its search, filters and scroll position for
+  the browser session (sessionStorage).
 * **One student, several posts (Dec 2026):** when the student applied to more
   than one post, the application page starts with an **Applications** card
   (`components/applications/student-applications.tsx`). The open application
@@ -431,6 +437,13 @@ After any closing status the student **may apply to other internships**.
   shows (and prints in the application PDF) the profile's current values over
   the submitted form (`backend/src/utils/liveProfile.ts`). The stored form is
   never rewritten.
+* **Ad renames (Dec 2026):** each application keeps a copy of the post name
+  (`applications.advertisementTitle`), and every portal shows that copy. When
+  an officer renames an ad, TEC's ad edit sets the new name on all its
+  applications (`renamePost`, `updatedAt` untouched). At startup TEC also
+  fixes applications to ads renamed before this (`syncPostTitles`, log "Post
+  names synced to renamed ads"). The submitted form's `formData.position` is
+  not rewritten.
 
 **Timeline step names (Dec 2026)**, the same in TEC and the Student portal
 (applied at display time, so old entries read the same): Application
@@ -498,7 +511,8 @@ training is **Round 2**:
 |---|---|---|
 | Application form PDF | TEC (`documentService.ts`, pdf-lib) on apply; the Student SPA can also render it client-side (`src/utils/generatePDF.ts`) | Attached to the `application_submitted` email; downloadable |
 | **Offer letter** | TEC, **regenerated on every download** | Emailed at Ready To Join. Download is allowed in status Ready To Join / Joined / Internship Completed, with an owner check. |
-| Attendance form, training application letter | Coordinator (`server/services/documentService.js`) → `server/storage/documents/` | Student downloads them from the Coordinator API |
+| Training Attendance Application Form (`training-application`) | Coordinator (`server/services/documentService.js`), **built on every download** from the training, so older trainings get it too | Download button in the Student portal from **Training In Progress** onwards (Dec 2026; it used to appear only from Ready To Join) |
+| Attendance sign-sheet (`trainings.attendanceForm`) | Coordinator `POST /api/trainings/:id/attendance-form` → `server/storage/documents/` | No screen generates or shows it today; the training-completed mail attaches it only if it exists |
 | Completion certificate | — | Physical, on paper (decision) |
 
 **Offer letter content** (reviewed by the Internship Cell, Oct 2026):
